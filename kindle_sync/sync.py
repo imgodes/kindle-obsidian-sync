@@ -6,7 +6,7 @@ import os
 import re
 
 from . import clippings as clip_mod
-from . import device
+from . import device, lookup
 from .notes import Note, authors_overlap, load_notes, safe_filename
 from .textutil import add_title_noise, norm_text, norm_title, strip_noise
 
@@ -219,6 +219,59 @@ def _new_note_text(entry, cfg):
     return "\n".join(lines) + "\n"
 
 
+def _note_missing_pages(note):
+    val = note.fm_get("pages")
+    if val in (None, "", []):
+        return True
+    try:
+        return int(str(val).strip()) <= 0
+    except ValueError:
+        return True
+
+
+def fill_pages(cfg, state, notes=None, dry_run=False, retry_days=30, finder=None):
+    """Fill the ``pages`` property of every book note that has none.
+
+    Existing values are never overwritten. Lookups (hits and misses) are cached
+    in the state file so books are not queried again on every run.
+    """
+    finder = finder or lookup.find_pages
+    notes = notes if notes is not None else load_notes(cfg["books_dir"])
+    cache = state.setdefault("pages_lookup", {})
+    now = datetime.datetime.now()
+    result = {"filled": [], "not_found": []}
+    for note in notes:
+        if not _note_missing_pages(note):
+            continue
+        name = os.path.basename(note.path)
+        hit = cache.get(name)
+        if hit and hit.get("miss"):
+            when = datetime.datetime.fromisoformat(hit["at"])
+            if (now - when).days < retry_days:
+                result["not_found"].append(name)
+                continue
+            hit = None
+        if not hit:
+            title = note.fm_get("title")
+            if not isinstance(title, str) or not title:
+                title = os.path.splitext(name)[0].rsplit(" - ", 1)[0]
+            isbn = note.fm_get("isbn13") or note.fm_get("isbn") or note.fm_get("isbn10")
+            hit = finder(title, note.authors(), isbn if isinstance(isbn, str) else None,
+                         cfg.get("google_books_api_key"))
+            hit = dict(hit, at=now.isoformat(timespec="seconds")) if hit else \
+                {"miss": True, "at": now.isoformat(timespec="seconds")}
+            cache[name] = hit
+        if hit.get("miss"):
+            result["not_found"].append(name)
+            continue
+        note.fm_set("pages", int(hit["pages"]))
+        if not dry_run:
+            note.save()
+        result["filled"].append({"note": name, "pages": hit["pages"],
+                                 "source": hit["source"], "match": hit.get("match")})
+    return result
+
+
 def qualifies_for_new_note(entry, cfg):
     if entry.clips:
         return True
@@ -335,6 +388,17 @@ def sync(cfg, dry_run=False, log=print):
                 "highlights": sorted(synced),
                 "synced_at": now.isoformat(timespec="seconds"),
             }
+
+    if cfg.get("lookup_pages", True):
+        report["pages"] = fill_pages(cfg, state, notes=notes, dry_run=dry_run)
+        for item in report["pages"]["filled"]:
+            for kind in ("updated", "created", "unchanged"):
+                hit = [x for x in report[kind] if x["note"] == item["note"]]
+                if hit:
+                    hit[0]["changes"].append("pages=%s (%s)" % (item["pages"], item["source"]))
+                    if kind == "unchanged":
+                        report["unchanged"].remove(hit[0])
+                        report["updated"].append(hit[0])
 
     if not dry_run:
         state["runs"] = (state.get("runs", []) + [{

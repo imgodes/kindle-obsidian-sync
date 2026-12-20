@@ -94,7 +94,7 @@ class SyncTest(unittest.TestCase):
         self.cfg = {
             "kindle_root": self.kindle, "books_dir": self.books,
             "state_file": os.path.join(self.tmp, "state.json"),
-            "create_missing": True, "new_note_properties": {},
+            "create_missing": True, "new_note_properties": {}, "lookup_pages": False,
         }
 
     def tearDown(self):
@@ -115,6 +115,26 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(r2["created"], [])
         self.assertEqual(r2["updated"], [])
         self.assertEqual(Note(self.note).text, text)
+
+
+    def test_fill_pages_never_overwrites(self):
+        other = os.path.join(self.books, "Has Pages.md")
+        with open(other, "w", encoding="utf-8") as fh:
+            fh.write("---\ntitle: Has Pages\npages: 123\n---\n")
+        calls = []
+
+        def finder(title, authors, isbn, key):
+            calls.append(title)
+            return {"pages": 321, "source": "stub", "match": title}
+
+        state = {"version": 1}
+        res = sync.fill_pages(self.cfg, state, finder=finder)
+        self.assertEqual(calls, ["A Test Book"])
+        self.assertIn("pages: 321", Note(self.note).text)
+        self.assertIn("pages: 123", Note(other).text)
+        self.assertEqual(len(res["filled"]), 1)
+        sync.fill_pages(self.cfg, state, finder=finder)
+        self.assertEqual(calls, ["A Test Book"])  # already has pages now
 
 
 if __name__ == "__main__":

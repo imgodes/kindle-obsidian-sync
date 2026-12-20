@@ -48,6 +48,11 @@ kindle-sync status
    (with progress and number of new highlights), warnings (e.g. files whose
    names macOS cannot open), and books skipped for having no progress.
 
+`kindle-sync sync` also fills empty `pages` from online catalogs. To do only
+that (no Kindle needed), run `kindle-sync pages --dry-run`, then
+`kindle-sync pages`. Report the books still without pages so the user can fill
+them by hand; never overwrite an existing `pages` value.
+
 Use `kindle-sync scan` (JSON) when the user asks what is on the Kindle or how
 far they are in a book without touching notes; add `--with-highlights` to get
 the highlight text.

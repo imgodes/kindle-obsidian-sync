@@ -11,5 +11,7 @@
   "journey_heading": "Reading Journey",
   "highlights_heading": "Kindle Highlights",
   "new_note_properties": {},
+  "lookup_pages": true,
+  "google_books_api_key": null,
   "title_noise": ["\\(Some Download Site\\)"]
 }

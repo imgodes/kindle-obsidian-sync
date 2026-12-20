@@ -44,6 +44,7 @@ Every key can also come from the environment (`KINDLE_SYNC_KINDLE`,
 kindle-sync scan                 # JSON: books, progress, highlight counts
 kindle-sync sync --dry-run       # what would change
 kindle-sync sync                 # write notes + remember what was synced
+kindle-sync pages [--dry-run]    # fill empty `pages` in every book note
 kindle-sync status               # what was synced before
 ```
 
@@ -54,6 +55,17 @@ kindle-sync status               # what was synced before
 | frontmatter | `kindle-progress`, `kindle-lastRead`, `kindle-page` (MOBI/PDF), `pages` if empty and known, `kindle-title` on new notes |
 | `## Reading Journey` | `- YYYY-MM-DD: Started`, `- YYYY-MM-DD: NN%`, `- YYYY-MM-DD: Finished` (≥ 99 %) |
 | `## Kindle Highlights` | each new highlight as a quote with page, location, date and a block ID `^kh-<id>` |
+
+### Page counts
+
+`pages` is never overwritten. When empty it is filled, in this order, from the
+Kindle (store books report their real page count), Google Books (only with an
+API key in `google_books_api_key` or `GOOGLE_BOOKS_API_KEY`; the anonymous
+quota is usually zero), Open Library by ISBN, and Open Library search by title
+and author. Open Library's number is the median across editions, so it can
+differ from your edition. Lookups are cached in the state file; misses are
+retried after 30 days or with `kindle-sync pages --retry`. `sync` runs this
+automatically (`lookup_pages: false` turns it off).
 
 Matching a book to a note uses `kindle-asin`, `kindle-title`, `title` and the
 file name, plus an author check. Books without a note get one created
