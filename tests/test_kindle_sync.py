@@ -154,7 +154,7 @@ class SyncTest(unittest.TestCase):
                                books_by_note={"A Test Book - Jane Doe.md": B()},
                                finder=lambda *a: None)
         self.assertEqual(len(res["filled"]), 1)
-        self.assertIn('cover: "Att/A Test Book - Jane Doe.jpg"', Note(self.note).text)
+        self.assertIn('cover: Att/A Test Book - Jane Doe.jpg', Note(self.note).text)
         self.assertTrue(os.path.exists(os.path.join(self.tmp, "vault", "Att", "A Test Book - Jane Doe.jpg")))
         self.assertIn("cover: https://example.com/c.jpg", Note(other).text)
 
