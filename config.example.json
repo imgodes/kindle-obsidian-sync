@@ -1,0 +1,15 @@
+{
+  "kindle_root": "/Volumes/Kindle",
+  "vault": "/path/to/your/ObsidianVault",
+  "books_dir": "Books",
+  "create_missing": true,
+  "highlights": true,
+  "add_started": true,
+  "min_percent_new_note": 1.0,
+  "min_percent_journey": 1.0,
+  "finished_percent": 99.0,
+  "journey_heading": "Reading Journey",
+  "highlights_heading": "Kindle Highlights",
+  "new_note_properties": {},
+  "title_noise": ["\\(Some Download Site\\)"]
+}

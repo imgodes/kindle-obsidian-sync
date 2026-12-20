@@ -1,0 +1,34 @@
+# Personal data never belongs in this repo
+config.json
+state.json
+*.state.json
+My Clippings.txt
+*.sdr/
+*.mbs
+*.mbp1
+*.yjr
+*.yjf
+*.pdt
+*.pds
+*.apnx
+*.mobi
+*.azw
+*.azw3
+*.kfx
+*.pdf
+*.epub
+metadata.calibre
+notes/
+vault/
+*.md.bak
+*.kindle-sync.tmp
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# OS
+.DS_Store
+._*
