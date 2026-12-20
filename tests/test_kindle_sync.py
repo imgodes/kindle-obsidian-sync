@@ -95,6 +95,7 @@ class SyncTest(unittest.TestCase):
             "kindle_root": self.kindle, "books_dir": self.books,
             "state_file": os.path.join(self.tmp, "state.json"),
             "create_missing": True, "new_note_properties": {}, "lookup_pages": False,
+            "fill_covers": False, "vault": os.path.join(self.tmp, "vault"),
         }
 
     def tearDown(self):
@@ -135,6 +136,27 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(len(res["filled"]), 1)
         sync.fill_pages(self.cfg, state, finder=finder)
         self.assertEqual(calls, ["A Test Book"])  # already has pages now
+
+
+    def test_fill_covers_uses_device_thumbnail_and_keeps_existing(self):
+        thumb = os.path.join(self.tmp, "thumb.jpg")
+        with open(thumb, "wb") as fh:
+            fh.write(b"jpg")
+        other = os.path.join(self.books, "Has Cover.md")
+        with open(other, "w", encoding="utf-8") as fh:
+            fh.write("---\ntitle: Has Cover\ncover: https://example.com/c.jpg\n---\n")
+
+        class B(object):
+            cover_url = None
+            thumbnail = thumb
+
+        res = sync.fill_covers(dict(self.cfg, covers_dir="Att"), {"version": 1},
+                               books_by_note={"A Test Book - Jane Doe.md": B()},
+                               finder=lambda *a: None)
+        self.assertEqual(len(res["filled"]), 1)
+        self.assertIn('cover: "Att/A Test Book - Jane Doe.jpg"', Note(self.note).text)
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, "vault", "Att", "A Test Book - Jane Doe.jpg")))
+        self.assertIn("cover: https://example.com/c.jpg", Note(other).text)
 
 
 if __name__ == "__main__":

@@ -97,6 +97,38 @@ def openlibrary_search(title, authors):
     return None
 
 
+def _head_ok(url):
+    req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": UA})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
+def find_cover(title, authors, isbn=None):
+    """Return {"url", "source", "match"} for a cover image, or None."""
+    isbn = _isbn_clean(isbn)
+    if isbn:
+        url = "https://covers.openlibrary.org/b/isbn/%s-L.jpg" % isbn
+        if _head_ok(url + "?default=false"):
+            return {"url": url, "source": "openlibrary-isbn", "match": isbn}
+    short = norm_title(title, drop_subtitle=True) or norm_title(title)
+    queries = [short + " " + _surname(authors[0])] if authors else []
+    queries.append(short)
+    for q in queries:
+        try:
+            docs = _get("https://openlibrary.org/search.json?" + urllib.parse.urlencode(
+                {"q": q, "limit": 10, "fields": "title,author_name,cover_i"})).get("docs") or []
+        except Exception:
+            docs = []
+        for doc in docs:
+            if doc.get("cover_i") and _accept(title, authors, doc.get("title"), doc.get("author_name") or []):
+                return {"url": "https://covers.openlibrary.org/b/id/%s-L.jpg" % doc["cover_i"],
+                        "source": "openlibrary-search", "match": doc.get("title")}
+    return None
+
+
 def find_pages(title, authors, isbn=None, api_key=None):
     """Return {"pages", "source", "match"} or None. Network errors are swallowed."""
     isbn = _isbn_clean(isbn)

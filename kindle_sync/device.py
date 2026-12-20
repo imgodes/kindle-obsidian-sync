@@ -50,6 +50,9 @@ class Book(object):
         self.title = None
         self.authors = []
         self.asin = None
+        self.ids = set()            # every identifier seen (ASIN, calibre UUID, cdeKey)
+        self.thumbnail = None       # absolute path of the device's cover thumbnail
+        self.cover_url = None       # Amazon cover URL (store books)
         self.fmt = None             # mobi, kfx, pdf, ...
         self.publisher = None
         self.published = None
@@ -193,6 +196,8 @@ def _read_sidecar(book, sdr):
                 book.total = max(book.total or 0, info["erl"])
             if info.get("asin") and not book.asin:
                 book.asin = info["asin"]
+            if info.get("imageUrl") and str(info["imageUrl"]).startswith("https://"):
+                book.cover_url = info["imageUrl"]
             data = actions.get("data") or {}
             pages = (data.get("readingPages") or {}).get("pagesInBook")
             if isinstance(pages, int) and pages > 0:
@@ -279,6 +284,8 @@ def scan(root):
                 info = None
             if info:
                 b.total = info["text_length"]
+                if info["asin"]:
+                    b.ids.add(info["asin"])
                 if not b.title and info["title"]:
                     b.title = nfc(info["title"])
                 if not b.authors and info["authors"]:
@@ -287,6 +294,15 @@ def scan(root):
             b.asin = ident
         for sdr in b.sdrs:
             _read_sidecar(b, sdr)
+            _t, sid = split_id_suffix(os.path.basename(sdr)[:-4])
+            if sid:
+                b.ids.add(sid)
+        b.ids.update(x for x in (b.asin, ident) if x)
+        for i in b.ids:
+            thumb = os.path.join(root, "system", "thumbnails", "thumbnail_%s_EBOK_portrait.jpg" % i)
+            if os.path.exists(thumb):
+                b.thumbnail = thumb
+                break
         if b.store_title:
             b.title = b.store_title
         b.title = _clean_title(b.title)
@@ -326,7 +342,7 @@ def _merge_duplicates(books):
             a = by_title[k]
             newer = b if (b.last_read or datetime.datetime.min) > (a.last_read or datetime.datetime.min) else a
             older = a if newer is b else b
-            for attr in ("path", "asin", "publisher", "published", "isbn", "calibre_pages", "pages_in_book", "total", "fmt"):
+            for attr in ("path", "asin", "publisher", "published", "isbn", "calibre_pages", "pages_in_book", "total", "fmt", "thumbnail", "cover_url"):
                 if getattr(newer, attr) is None and getattr(older, attr) is not None:
                     setattr(newer, attr, getattr(older, attr))
             if not newer.authors:

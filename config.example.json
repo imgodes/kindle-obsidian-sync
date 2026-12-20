@@ -13,5 +13,7 @@
   "new_note_properties": {},
   "lookup_pages": true,
   "google_books_api_key": null,
+  "fill_covers": true,
+  "covers_dir": "Attachments",
   "title_noise": ["\\(Some Download Site\\)"]
 }

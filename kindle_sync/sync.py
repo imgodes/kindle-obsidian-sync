@@ -4,6 +4,7 @@ import datetime
 import json
 import os
 import re
+import shutil
 
 from . import clippings as clip_mod
 from . import device, lookup
@@ -272,6 +273,70 @@ def fill_pages(cfg, state, notes=None, dry_run=False, retry_days=30, finder=None
     return result
 
 
+def _note_missing_cover(note):
+    for key in ("cover", "localCover"):
+        val = note.fm_get(key)
+        if isinstance(val, str) and val.strip():
+            return False
+    return True
+
+
+def fill_covers(cfg, state, notes=None, books_by_note=None, dry_run=False, retry_days=30, finder=None):
+    """Fill an empty ``cover`` property. Never overwrites an existing cover.
+
+    Sources, best first: Amazon cover URL the Kindle recorded (store books),
+    the Kindle's own thumbnail (copied into the vault, exact edition, works for
+    sideloaded books), then Open Library by ISBN or title + author.
+    """
+    finder = finder or lookup.find_cover
+    notes = notes if notes is not None else load_notes(cfg["books_dir"])
+    books_by_note = books_by_note or {}
+    cache = state.setdefault("cover_lookup", {})
+    vault = cfg.get("vault") or os.path.dirname(cfg["books_dir"])
+    covers_dir = cfg.get("covers_dir") or "Attachments"
+    now = datetime.datetime.now()
+    result = {"filled": [], "not_found": []}
+    for note in notes:
+        if not _note_missing_cover(note):
+            continue
+        name = os.path.basename(note.path)
+        book = books_by_note.get(name)
+        value, source = None, None
+        if book is not None and book.cover_url:
+            value, source = book.cover_url, "kindle-amazon"
+        elif book is not None and book.thumbnail:
+            rel = os.path.join(covers_dir, os.path.splitext(name)[0] + ".jpg")
+            if not dry_run:
+                dest = os.path.join(vault, rel)
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                if not os.path.exists(dest):
+                    shutil.copyfile(book.thumbnail, dest)
+            value, source = rel, "kindle-thumbnail"
+        else:
+            hit = cache.get(name)
+            if hit and hit.get("miss") and (now - datetime.datetime.fromisoformat(hit["at"])).days < retry_days:
+                result["not_found"].append(name)
+                continue
+            if not hit or hit.get("miss"):
+                title = note.fm_get("title")
+                if not isinstance(title, str) or not title:
+                    title = os.path.splitext(name)[0].rsplit(" - ", 1)[0]
+                isbn = note.fm_get("isbn13") or note.fm_get("isbn") or note.fm_get("isbn10")
+                hit = finder(title, note.authors(), isbn if isinstance(isbn, str) else None)
+                hit = dict(hit, at=now.isoformat(timespec="seconds")) if hit else \
+                    {"miss": True, "at": now.isoformat(timespec="seconds")}
+                cache[name] = hit
+            if hit.get("miss"):
+                result["not_found"].append(name)
+                continue
+            value, source = hit["url"], hit["source"]
+        note.fm_set("cover", value)
+        if not dry_run:
+            note.save()
+        result["filled"].append({"note": name, "cover": value, "source": source})
+    return result
+
+
 def qualifies_for_new_note(entry, cfg):
     if entry.clips:
         return True
@@ -289,6 +354,7 @@ def sync(cfg, dry_run=False, log=print):
     entries, warnings = build_entries(kindle)
     notes = load_notes(folder)
     report = {"updated": [], "created": [], "unchanged": [], "skipped": [], "warnings": warnings}
+    books_by_note = {}
     now = datetime.datetime.now()
 
     for entry in sorted(entries, key=lambda e: (e.title or "").lower()):
@@ -314,6 +380,8 @@ def sync(cfg, dry_run=False, log=print):
 
         changes = []
         b = entry.book
+        if b is not None:
+            books_by_note[os.path.basename(note.path)] = b
         pct = entry.percent
 
         # ---- progress (Reading Journey + properties)
@@ -389,16 +457,24 @@ def sync(cfg, dry_run=False, log=print):
                 "synced_at": now.isoformat(timespec="seconds"),
             }
 
+    extras = []
     if cfg.get("lookup_pages", True):
         report["pages"] = fill_pages(cfg, state, notes=notes, dry_run=dry_run)
-        for item in report["pages"]["filled"]:
+        extras += [(i["note"], "pages=%s (%s)" % (i["pages"], i["source"])) for i in report["pages"]["filled"]]
+    if cfg.get("fill_covers", True):
+        report["covers"] = fill_covers(cfg, state, notes=notes, books_by_note=books_by_note, dry_run=dry_run)
+        extras += [(i["note"], "cover (%s)" % i["source"]) for i in report["covers"]["filled"]]
+    if extras:
+        for note_name, change in extras:
+            item = {"note": note_name, "changes": [change]}
             for kind in ("updated", "created", "unchanged"):
                 hit = [x for x in report[kind] if x["note"] == item["note"]]
                 if hit:
-                    hit[0]["changes"].append("pages=%s (%s)" % (item["pages"], item["source"]))
+                    hit[0]["changes"].append(change)
                     if kind == "unchanged":
                         report["unchanged"].remove(hit[0])
                         report["updated"].append(hit[0])
+                    break
 
     if not dry_run:
         state["runs"] = (state.get("runs", []) + [{

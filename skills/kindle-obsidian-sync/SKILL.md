@@ -48,7 +48,9 @@ kindle-sync status
    (with progress and number of new highlights), warnings (e.g. files whose
    names macOS cannot open), and books skipped for having no progress.
 
-`kindle-sync sync` also fills empty `pages` from online catalogs. To do only
+`kindle-sync sync` also fills empty `cover` (Kindle cover thumbnail copied into
+the vault's `covers_dir`, Amazon URL, or Open Library) and empty `pages` from
+online catalogs. `kindle-sync covers` does covers alone without the Kindle. To do only
 that (no Kindle needed), run `kindle-sync pages --dry-run`, then
 `kindle-sync pages`. Report the books still without pages so the user can fill
 them by hand; never overwrite an existing `pages` value.

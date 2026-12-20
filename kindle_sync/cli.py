@@ -39,6 +39,8 @@ DEFAULTS = {
     "title_noise": [],                 # regexes for trailing title tags to drop
     "lookup_pages": True,              # fill empty `pages` from Google Books / Open Library
     "google_books_api_key": None,      # or env GOOGLE_BOOKS_API_KEY
+    "fill_covers": True,               # fill empty `cover`
+    "covers_dir": "Attachments",       # vault folder for covers copied from the Kindle
 }
 
 ENV = {
@@ -133,6 +135,23 @@ def cmd_pages(cfg, args):
     print("%s%d filled, %d not found" % (tag, len(res["filled"]), len(res["not_found"])))
 
 
+def cmd_covers(cfg, args):
+    _require(cfg, "books_dir")
+    state = load_state(cfg["state_file"])
+    if args.retry:
+        state["cover_lookup"] = {k: v for k, v in state.get("cover_lookup", {}).items() if not v.get("miss")}
+    res = sync_mod.fill_covers(cfg, state, dry_run=args.dry_run, retry_days=0 if args.retry else 30)
+    if not args.dry_run:
+        sync_mod.save_state(cfg["state_file"], state)
+    tag = "[dry-run] " if args.dry_run else ""
+    for item in res["filled"]:
+        print("%s%s: %s (%s)" % (tag, item["note"], item["cover"], item["source"]))
+    for name in res["not_found"]:
+        print("%snot found: %s" % (tag, name))
+    print("%s%d filled, %d not found (run `sync` with the Kindle connected to use its covers)" % (
+        tag, len(res["filled"]), len(res["not_found"])))
+
+
 def cmd_status(cfg, args):
     st = load_state(cfg["state_file"])
     if args.json:
@@ -164,6 +183,9 @@ def main(argv=None):
     s = sub.add_parser("pages", help="fill empty `pages` in all book notes from online catalogs")
     s.add_argument("--dry-run", action="store_true")
     s.add_argument("--retry", action="store_true", help="retry books not found before")
+    s = sub.add_parser("covers", help="fill empty `cover` from Open Library (no Kindle needed)")
+    s.add_argument("--dry-run", action="store_true")
+    s.add_argument("--retry", action="store_true", help="retry books not found before")
     s = sub.add_parser("status", help="show what has been synced before")
     s.add_argument("--json", action="store_true")
     args = p.parse_args(argv)
@@ -171,5 +193,5 @@ def main(argv=None):
         p.print_help()
         return 1
     cfg = load_config(args)
-    {"scan": cmd_scan, "sync": cmd_sync, "pages": cmd_pages, "status": cmd_status}[args.cmd](cfg, args)
+    {"scan": cmd_scan, "sync": cmd_sync, "pages": cmd_pages, "covers": cmd_covers, "status": cmd_status}[args.cmd](cfg, args)
     return 0

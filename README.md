@@ -45,6 +45,7 @@ kindle-sync scan                 # JSON: books, progress, highlight counts
 kindle-sync sync --dry-run       # what would change
 kindle-sync sync                 # write notes + remember what was synced
 kindle-sync pages [--dry-run]    # fill empty `pages` in every book note
+kindle-sync covers [--dry-run]   # fill empty `cover` from Open Library
 kindle-sync status               # what was synced before
 ```
 
@@ -66,6 +67,16 @@ and author. Open Library's number is the median across editions, so it can
 differ from your edition. Lookups are cached in the state file; misses are
 retried after 30 days or with `kindle-sync pages --retry`. `sync` runs this
 automatically (`lookup_pages: false` turns it off).
+
+### Covers
+
+`cover` is never overwritten (nor filled when `localCover` is set). When empty
+it is filled from, in order: the Amazon cover URL the Kindle recorded for store
+books, the Kindle's own cover thumbnail (copied into `covers_dir` inside the
+vault, so sideloaded books get their exact edition's cover), and Open Library
+by ISBN or title + author. `sync` does this automatically
+(`fill_covers: false` turns it off); `kindle-sync covers` uses Open Library
+only, without the Kindle.
 
 Matching a book to a note uses `kindle-asin`, `kindle-title`, `title` and the
 file name, plus an author check. Books without a note get one created
