@@ -1,5 +1,5 @@
 ---
-name: kindle-obsidian-sync
+name: gdsh-kindle-sync
 description: Sync reading progress and highlights from a USB-connected Kindle into Obsidian book notes (Bookshelf plugin "Reading Journey" + a "Kindle Highlights" section). Use when the user says their Kindle is connected, asks to update/sync book notes, reading progress or Kindle highlights/clippings, or asks what was already synced from the Kindle. Works for sideloaded books that are not in Amazon's cloud.
 ---
 

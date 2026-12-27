@@ -5,10 +5,10 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$HOME/.local/bin" "$HOME/.claude/skills" "$HOME/.config/kindle-obsidian-sync"
 ln -sfn "$root/bin/kindle-sync" "$HOME/.local/bin/kindle-sync"
-ln -sfn "$root/skills/kindle-obsidian-sync" "$HOME/.claude/skills/kindle-obsidian-sync"
+ln -sfn "$root/skills/gdsh-kindle-sync" "$HOME/.claude/skills/gdsh-kindle-sync"
 cfg="$HOME/.config/kindle-obsidian-sync/config.json"
 if [ ! -f "$cfg" ]; then
   cp "$root/config.example.json" "$cfg"
   echo "Created $cfg: edit 'vault' and 'books_dir'."
 fi
-echo "Installed: kindle-sync -> ~/.local/bin, skill -> ~/.claude/skills/kindle-obsidian-sync"
+echo "Installed: kindle-sync -> ~/.local/bin, skill -> ~/.claude/skills/gdsh-kindle-sync"

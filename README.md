@@ -95,7 +95,7 @@ It lives outside the repository and outside the vault.
 
 ## Claude Code skill
 
-`skills/kindle-obsidian-sync/SKILL.md` teaches Claude to check the device,
+`skills/gdsh-kindle-sync/SKILL.md` teaches Claude to check the device,
 read the state, dry-run, sync and report. `install.sh` links it into
 `~/.claude/skills/`.
 
